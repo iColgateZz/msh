@@ -1,6 +1,7 @@
 use std::fs::File;
 use std::io::{self, Write};
 use std::mem;
+use std::os::fd::OwnedFd;
 use std::process::{self, Child};
 
 use super::{Io, Shell, builtins};
@@ -66,7 +67,7 @@ impl Shell {
         let command = self.prepare(command);
         for (stream, path) in &command.redirects {
             if let Err(error) = io.redirect(*stream, path) {
-                return fail(&io, format!("{path}: {error}"));
+                return fail(&io.stderr, format!("{path}: {error}"));
             }
         }
 
@@ -82,18 +83,18 @@ impl Shell {
         let child = process::Command::new(program)
             .args(args)
             .env("PWD", &self.pwd)
-            .stdin(io.stdin.try_clone()?)
-            .stdout(io.stdout.try_clone()?)
+            .stdin(io.stdin)
+            .stdout(io.stdout)
             .stderr(io.stderr.try_clone()?)
             .spawn();
         match child {
             Ok(child) => Ok(Stage::Process(child)),
-            Err(error) => fail(&io, format!("{program}: {error}")),
+            Err(error) => fail(&io.stderr, format!("{program}: {error}")),
         }
     }
 }
 
-fn fail(io: &Io, message: impl std::fmt::Display) -> io::Result<Stage> {
-    writeln!(File::from(io.stderr.try_clone()?), "msh: {message}")?;
+fn fail(stderr: &OwnedFd, message: impl std::fmt::Display) -> io::Result<Stage> {
+    writeln!(File::from(stderr.try_clone()?), "msh: {message}")?;
     Ok(Stage::Done(1))
 }
