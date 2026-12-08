@@ -5,7 +5,6 @@ use pest::iterators::Pair;
 
 use super::{Grammar, Rule};
 
-#[derive(Debug, Clone, Copy)]
 pub enum TokenKind {
     Command,
     Quoted,

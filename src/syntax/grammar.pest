@@ -20,8 +20,8 @@ redirect    = ${ redirect_op ~ WHITESPACE* ~ word }
 redirect_op = { "2>" | ">" }
 
 word          = ${ (single_quoted | double_quoted | escaped | substitution | variable | literal)+ }
-single_quoted = ${ "'" ~ single_text ~ "'" }
-single_text   = @{ (!"'" ~ ANY)* }
+single_quoted = ${ "'" ~ single_text* ~ "'" }
+single_text   = @{ (!"'" ~ ANY)+ }
 double_quoted = ${ "\"" ~ (substitution | variable | double_text)* ~ "\"" }
 double_text   = @{ ("\\" ~ ANY | !("\"" | "$(" | variable) ~ ANY)+ }
 escaped       = @{ "\\" ~ ANY }

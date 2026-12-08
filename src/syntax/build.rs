@@ -87,7 +87,9 @@ fn word(pair: Pair<Rule>) -> Word {
         match part.as_rule() {
             Rule::literal => parts.push(Part::Literal(part.as_str().to_string())),
             Rule::escaped => parts.push(Part::Quoted(part.as_str()[1..].to_string())),
-            Rule::single_quoted => parts.push(Part::Quoted(inner_text(part))),
+            Rule::single_quoted => {
+                parts.push(Part::Quoted(part.as_str().trim_matches('\'').to_string()))
+            }
             Rule::double_quoted => parts.extend(double_quoted(part)),
             _ => parts.push(expansion(part, false)),
         }

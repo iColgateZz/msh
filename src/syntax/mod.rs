@@ -23,7 +23,7 @@ pub fn parse(input: &str) -> Result<ast::Script, Error> {
         Err(error) => {
             let (InputLocation::Pos(position) | InputLocation::Span((position, _))) =
                 error.location;
-            if input[position..].trim().is_empty() {
+            if position == input.len() {
                 Err(Error::Incomplete)
             } else {
                 Err(Error::Invalid)
