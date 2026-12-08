@@ -1,69 +1,108 @@
 #!/usr/bin/env bash
 
 shell=$(realpath "${1:?usage: $0 /path/to/shell}")
-work=$(mktemp -d)
-passed=0
+
+msh() {
+    printf '%s\n' "$1" | "$shell" 2>/dev/null
+}
+
+test_cd() {
+    mkdir dir
+    echo secret > dir/file
+    [[ $(msh 'cd dir; cat file') == "secret" ]]
+}
+
+test_cd_missing_directory_fails() {
+    [[ $(msh 'cd missing; echo $?') == "1" ]]
+}
+
+test_cd_in_substitution_stays_local() {
+    [[ $(msh 'echo $(cd /; pwd); pwd') == "/"$'\n'"$PWD" ]]
+}
+
+test_ls() {
+    mkdir dir
+    touch dir/a dir/b dir/.hidden
+    [[ $(msh 'ls dir') == "a"$'\n'"b" ]]
+}
+
+test_pwd() {
+    mkdir dir
+    [[ $(msh 'cd dir; pwd; cd ..; pwd') == "$PWD/dir"$'\n'"$PWD" ]]
+}
+
+test_alias() {
+    [[ $(msh 'alias a=echo; alias b="a hello"; b world') == "hello world" ]]
+}
+
+test_alias_print() {
+    [[ $(msh 'alias a=echo; alias a') == "alias a='echo'" ]]
+}
+
+test_pipe() {
+    [[ $(msh 'printf "a\nb\n" | cat | wc -l' | xargs) == "2" ]]
+}
+
+test_redirect_stdout() {
+    msh 'echo out > file'
+    [[ $(cat file) == "out" ]]
+}
+
+test_redirect_stderr() {
+    msh 'ls missing 2> file'
+    grep -q missing file
+}
+
+test_expand_home() {
+    [[ $(msh 'echo ~') == "$HOME" ]]
+}
+
+test_expand_dot() {
+    [[ $(msh 'echo .') == "$PWD" ]]
+}
+
+test_expand_wildcard() {
+    touch x.md y.md
+    [[ $(msh "echo *.md '*.md'") == "x.md y.md *.md" ]]
+}
+
+test_variables() {
+    [[ $(msh 'A=1; B=$(echo $A two); echo "[$B]"') == "[1 two]" ]]
+}
+
+test_braced_variable() {
+    [[ $(msh 'X=hi; echo ${X}x') == "hix" ]]
+}
+
+test_multiline() {
+    [[ $(msh $'echo "a\nb" |\ntr a-z A-Z') == "A"$'\n'"B" ]]
+}
+
+test_chain() {
+    [[ $(msh 'false && echo no; false || echo yes') == "yes" ]]
+}
+
+test_exit_status() {
+    msh 'exit 1'
+    [[ $? == 1 ]]
+}
+
+test_background() {
+    [[ $(msh "sh -c 'sleep 1; echo late' & echo early; wait") == "early"$'\n'"late" ]]
+}
+
+test_background_chain() {
+    [[ $(msh 'sleep 1 && echo late & echo early; wait') == "early"$'\n'"late" ]]
+}
+
 failed=0
-
-check() {
-    local name=$1 expected=$2 actual=$3
-    if [[ "$actual" == "$expected" ]]; then
-        passed=$((passed + 1))
-        echo "PASS $name"
+for test in $(declare -F | awk '/ test_/ { print $3 }'); do
+    if (cd "$(mktemp -d)" && $test); then
+        echo "PASS $test"
     else
+        echo "FAIL $test"
         failed=$((failed + 1))
-        echo "FAIL $name: expected '$expected', got '$actual'"
     fi
-}
-
-run() {
-    (cd "$work" && "$shell" 2>/dev/null)
-}
-
-mkdir -p "$work/dir"
-echo secret > "$work/dir/file"
-check cd "secret" "$(echo 'cd dir; cat file' | run)"
-
-check cd_missing "alive 1" "$(echo 'cd missing; echo alive $?' | run)"
-
-check cd_in_substitution "/ $work" "$(echo 'echo $(cd /; pwd); pwd' | run | xargs)"
-
-touch "$work/dir/a" "$work/dir/.hidden"
-check ls "a file" "$(echo 'ls dir' | run | tr '\n' ' ' | xargs)"
-
-check pwd "$work/dir $work" "$(echo 'cd dir; pwd; cd ..; pwd' | run | xargs)"
-
-check alias "hello world" "$(echo 'alias a=echo; alias b="a hello"; b world' | run)"
-
-check alias_print "alias a='echo'" "$(echo 'alias a=echo; alias a' | run)"
-
-check pipe "2" "$(echo 'ls dir | cat | wc -l' | run | xargs)"
-
-echo 'echo out > out; ls missing 2> err' | run
-check redirect_stdout "out" "$(cat "$work/out")"
-check redirect_stderr "1" "$(grep -c missing "$work/err")"
-
-check expand_home "$HOME" "$(echo 'echo ~' | run)"
-
-check expand_dot "$work/dir" "$(echo 'cd dir; echo .' | run)"
-
-touch "$work/x.md" "$work/y.md"
-check expand_wildcard "x.md y.md *.md" "$(echo "echo *.md '*.md'" | run)"
-
-check variables "[1 two]" "$(echo 'A=1; B=$(echo $A two); echo "[$B]"' | run)"
-
-check braced_variable "hix" "$(echo 'X=hi; echo ${X}x' | run)"
-
-check multiline "a b" "$(printf 'echo "a\nb" |\ntr "\\n" " "\n' | run | xargs)"
-
-check chain "yes" "$(echo 'false && echo no; false || echo yes' | run)"
-
-check exit_status "1" "$(echo 'exit 1' | run; echo $?)"
-
-check background "early late" "$(echo "sh -c 'sleep 1; echo late' & echo early; wait" | run | xargs)"
-
-check background_chain "early late" "$(echo 'sleep 1 && echo late & echo early; wait' | run | xargs)"
-
-rm -rf "$work"
-echo "$passed passed, $failed failed"
-[[ $failed -eq 0 ]]
+done
+echo "$failed failed"
+[[ $failed == 0 ]]
