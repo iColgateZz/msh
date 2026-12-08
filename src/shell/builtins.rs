@@ -69,7 +69,7 @@ fn cd(shell: &mut Shell, args: &[String], _: &mut File, err: &mut File) -> io::R
 pub fn sync_pwd() -> io::Result<()> {
     let current = env::current_dir()?;
     let pwd = env::var_os("PWD").and_then(|pwd| Path::new(&pwd).canonicalize().ok());
-    if pwd != Some(current.canonicalize()?) {
+    if pwd.as_ref() != Some(&current) {
         unsafe { env::set_var("PWD", current) };
     }
     Ok(())
