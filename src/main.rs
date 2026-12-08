@@ -1,41 +1,44 @@
-mod backend;
-mod builtin;
-mod expand;
-mod frontend;
 mod glob;
+mod input;
 mod shell;
+mod syntax;
 
-use std::io::{self, Write};
 use std::process::ExitCode;
 
-fn main() -> ExitCode {
-    let stdin = io::stdin();
-    let mut shell = shell::Shell::new();
-    let mut line = String::new();
+use input::Input;
+use shell::Shell;
 
-    loop {
-        print!("msh> ");
-        if let Err(error) = io::stdout().flush() {
+fn main() -> ExitCode {
+    let mut shell = match Shell::new() {
+        Ok(shell) => shell,
+        Err(error) => {
             eprintln!("msh: {error}");
             return ExitCode::FAILURE;
         }
+    };
+    let mut input = Input::open();
+    let mut source = String::new();
 
-        line.clear();
-        match stdin.read_line(&mut line) {
-            Ok(0) => break,
-            Ok(_) => (),
-            Err(error) => {
-                eprintln!("msh: input: {error}");
-                return ExitCode::FAILURE;
-            }
+    while !shell.exit_requested()
+        && let Some(line) = input.read_line(!source.is_empty())
+    {
+        source.push_str(&line);
+        source.push('\n');
+        match syntax::parse(&source) {
+            Ok(script) => shell.run(&script),
+            Err(syntax::Error::Incomplete) => continue,
+            Err(syntax::Error::Invalid) => report_syntax_error(&mut shell),
         }
-
-        if let Some(command) = frontend::parse(&line)
-            && let shell::Outcome::Exit(_) = shell.evaluate(command)
-        {
-            break;
-        }
+        source.clear();
     }
 
-    shell.last_status
+    if !source.is_empty() {
+        report_syntax_error(&mut shell);
+    }
+    ExitCode::from(shell.last_status() as u8)
+}
+
+fn report_syntax_error(shell: &mut Shell) {
+    eprintln!("msh: syntax error");
+    shell.set_last_status(1);
 }
