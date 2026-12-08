@@ -116,14 +116,10 @@ fn expansion(pair: Pair<Rule>, quoted: bool) -> Part {
             quoted,
         },
         _ => Part::Variable {
-            name: inner_text(pair),
+            name: pair.into_inner().next().unwrap().as_str().to_string(),
             quoted,
         },
     }
-}
-
-fn inner_text(pair: Pair<Rule>) -> String {
-    pair.into_inner().next().unwrap().as_str().to_string()
 }
 
 fn unescape(text: &str) -> String {

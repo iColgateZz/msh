@@ -16,6 +16,7 @@ pub struct Token {
     pub span: Range<usize>,
     pub kind: TokenKind,
 }
+
 pub fn tokens(line: &str) -> Vec<Token> {
     let mut tokens = Vec::new();
     if let Ok(pairs) = Grammar::parse(Rule::program, line) {
@@ -37,11 +38,7 @@ fn collect(pair: Pair<Rule>, tokens: &mut Vec<Token>) {
         _ => None,
     };
     if let Some(kind) = kind {
-        let span = pair.as_span();
-        tokens.push(Token {
-            span: span.start()..span.end(),
-            kind,
-        });
+        tokens.push(token(&pair, kind));
         return;
     }
 
@@ -50,13 +47,17 @@ fn collect(pair: Pair<Rule>, tokens: &mut Vec<Token>) {
     for child in pair.into_inner() {
         if is_command && first_word && child.as_rule() == Rule::word {
             first_word = false;
-            let span = child.as_span();
-            tokens.push(Token {
-                span: span.start()..span.end(),
-                kind: TokenKind::Command,
-            });
+            tokens.push(token(&child, TokenKind::Command));
         } else {
             collect(child, tokens);
         }
+    }
+}
+
+fn token(pair: &Pair<Rule>, kind: TokenKind) -> Token {
+    let span = pair.as_span();
+    Token {
+        span: span.start()..span.end(),
+        kind,
     }
 }
