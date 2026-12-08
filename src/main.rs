@@ -41,7 +41,6 @@ fn main() -> ExitCode {
     if !source.is_empty() {
         report_syntax_error(&mut shell);
     }
-    shell.wait_for_jobs();
     ExitCode::from(shell.last_status() as u8)
 }
 
