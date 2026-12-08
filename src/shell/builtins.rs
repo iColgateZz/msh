@@ -71,7 +71,7 @@ fn exit(shell: &mut Shell, args: &[String], _: &mut File, _: &mut File) -> io::R
 
 fn wait(shell: &mut Shell, _: &[String], _: &mut File, _: &mut File) -> io::Result<i32> {
     for job in shell.jobs.drain(..) {
-        let _ = job.join();
+        job.wait();
     }
     Ok(0)
 }

@@ -6,9 +6,9 @@ mod prepare;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
-use std::thread::{self, JoinHandle};
 
 use crate::syntax::ast::{Chain, Connector, Script, Statement};
+use crate::sys::process::{self, Fork};
 use io::Io;
 
 pub use builtins::names as builtin_names;
@@ -19,8 +19,7 @@ pub struct Shell {
     pwd: PathBuf,
     last_status: i32,
     exit_requested: bool,
-    is_subshell: bool,
-    jobs: Vec<JoinHandle<()>>,
+    jobs: Vec<process::Child>,
     io: Io,
 }
 
@@ -32,7 +31,6 @@ impl Shell {
             pwd: initial_pwd()?,
             last_status: 0,
             exit_requested: false,
-            is_subshell: false,
             jobs: Vec::new(),
             io: Io::inherit()?,
         })
@@ -64,16 +62,17 @@ impl Shell {
     }
 
     fn run_in_background(&mut self, chain: &Chain) {
-        let io = self.io.try_clone().and_then(|mut io| {
+        let child = self.io.try_clone().and_then(|mut io| {
             io.detach_stdin()?;
-            Ok(io)
+            self.subshell(|shell| {
+                shell.io = io;
+                shell.run_chain(chain);
+                shell.last_status
+            })
         });
-        self.last_status = match io {
-            Ok(io) => {
-                let mut subshell = self.subshell(io);
-                let chain = chain.clone();
-                self.jobs
-                    .push(thread::spawn(move || subshell.run_chain(&chain)));
+        self.last_status = match child {
+            Ok(child) => {
+                self.jobs.push(child);
                 0
             }
             Err(error) => {
@@ -96,25 +95,20 @@ impl Shell {
         }
     }
 
-    fn subshell(&self, io: Io) -> Shell {
-        Shell {
-            variables: self.variables.clone(),
-            aliases: self.aliases.clone(),
-            pwd: self.pwd.clone(),
-            last_status: self.last_status,
-            exit_requested: false,
-            is_subshell: true,
-            jobs: Vec::new(),
-            io,
+    fn subshell(&mut self, run: impl FnOnce(&mut Shell) -> i32) -> std::io::Result<process::Child> {
+        match process::fork()? {
+            Fork::Parent(child) => Ok(child),
+            Fork::Child => {
+                self.jobs.clear();
+                let status = run(self);
+                process::exit(status)
+            }
         }
     }
 
     fn change_directory(&mut self, path: &str) -> std::io::Result<()> {
         let path = normalize(&self.pwd.join(path));
-        std::fs::read_dir(&path)?;
-        if !self.is_subshell {
-            std::env::set_current_dir(&path)?;
-        }
+        std::env::set_current_dir(&path)?;
         self.pwd = path;
         Ok(())
     }

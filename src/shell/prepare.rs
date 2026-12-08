@@ -1,9 +1,8 @@
 use std::io::Read;
-use std::thread;
 
 use super::{Shell, alias};
-use crate::sys::glob;
 use crate::syntax::ast::{Command, Part, Script, Stream, Word};
+use crate::sys::glob;
 
 pub struct Prepared {
     pub argv: Vec<String>,
@@ -12,7 +11,7 @@ pub struct Prepared {
 }
 
 impl Shell {
-    pub(super) fn prepare(&self, command: &Command) -> Prepared {
+    pub(super) fn prepare(&mut self, command: &Command) -> Prepared {
         Prepared {
             argv: alias::resolve(&self.aliases, &command.words)
                 .iter()
@@ -36,7 +35,7 @@ impl Shell {
         }
     }
 
-    fn expand(&self, word: &Word) -> Vec<String> {
+    fn expand(&mut self, word: &Word) -> Vec<String> {
         let mut fields = Fields::default();
         for (index, part) in word.iter().enumerate() {
             match part {
@@ -54,7 +53,7 @@ impl Shell {
         fields.finish().into_iter().flat_map(Field::glob).collect()
     }
 
-    fn expand_single(&self, word: &Word) -> String {
+    fn expand_single(&mut self, word: &Word) -> String {
         let mut value = String::new();
         for (index, part) in word.iter().enumerate() {
             match part {
@@ -78,18 +77,20 @@ impl Shell {
         text.to_string()
     }
 
-    fn capture(&self, script: &Script) -> String {
-        let run = || -> std::io::Result<String> {
+    fn capture(&mut self, script: &Script) -> String {
+        let mut run = || -> std::io::Result<String> {
             let (mut reader, writer) = std::io::pipe()?;
             let mut io = self.io.try_clone()?;
             io.stdout = writer.into();
-            let mut subshell = self.subshell(io);
-            let script = script.clone();
-            let worker = thread::spawn(move || subshell.run(&script));
+            let child = self.subshell(|shell| {
+                shell.io = io;
+                shell.run(script);
+                shell.last_status
+            })?;
 
             let mut output = Vec::new();
             reader.read_to_end(&mut output)?;
-            let _ = worker.join();
+            child.wait();
             Ok(String::from_utf8_lossy(&output)
                 .trim_end_matches('\n')
                 .to_string())
