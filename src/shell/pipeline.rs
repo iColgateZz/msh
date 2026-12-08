@@ -16,26 +16,20 @@ enum Stage {
 
 impl Shell {
     pub(super) fn run_pipeline(&mut self, pipeline: &Pipeline) {
-        let stages = match self.start_pipeline(pipeline) {
-            Ok(stages) => stages,
+        match self.spawn_pipeline(pipeline) {
+            Ok(stages) => {
+                for stage in stages {
+                    self.last_status = stage.wait();
+                }
+            }
             Err(error) => {
                 eprintln!("msh: {error}");
                 self.last_status = 1;
-                return;
             }
-        };
-        for stage in stages {
-            self.last_status = match stage {
-                Stage::Process(mut child) => child
-                    .wait()
-                    .map_or(1, |status| i32::from(!status.success())),
-                Stage::Subshell(child) => child.wait(),
-                Stage::Done(status) => status,
-            };
         }
     }
 
-    fn start_pipeline(&mut self, pipeline: &Pipeline) -> io::Result<Vec<Stage>> {
+    fn spawn_pipeline(&mut self, pipeline: &Pipeline) -> io::Result<Vec<Stage>> {
         let mut io = self.io.try_clone()?;
 
         let (last, rest) = pipeline.split_last().unwrap();
@@ -47,13 +41,13 @@ impl Shell {
                 stdout: writer.into(),
                 stderr: io.stderr.try_clone()?,
             };
-            stages.push(self.start(command, stage_io, false)?);
+            stages.push(self.spawn(command, stage_io, false)?);
         }
-        stages.push(self.start(last, io, rest.is_empty())?);
+        stages.push(self.spawn(last, io, rest.is_empty())?);
         Ok(stages)
     }
 
-    fn start(&mut self, command: &Command, mut io: Io, alone: bool) -> io::Result<Stage> {
+    fn spawn(&mut self, command: &Command, mut io: Io, alone: bool) -> io::Result<Stage> {
         let command = self.prepare(command);
         for (stream, path) in &command.redirects {
             if let Err(error) = io.redirect(*stream, path) {
@@ -84,6 +78,18 @@ impl Shell {
         match child {
             Ok(child) => Ok(Stage::Process(child)),
             Err(error) => fail(&io.stderr, format!("{program}: {error}")),
+        }
+    }
+}
+
+impl Stage {
+    fn wait(self) -> i32 {
+        match self {
+            Stage::Process(mut child) => child
+                .wait()
+                .map_or(1, |status| i32::from(!status.success())),
+            Stage::Subshell(child) => child.wait(),
+            Stage::Done(status) => status,
         }
     }
 }
