@@ -17,7 +17,7 @@ impl Shell {
             argv: self
                 .resolve_aliases(&command.words)
                 .iter()
-                .flat_map(|word| self.expand(word))
+                .flat_map(|word| self.expand_fields(word))
                 .collect(),
             assignments: command
                 .assignments
@@ -25,14 +25,14 @@ impl Shell {
                 .map(|assignment| {
                     (
                         assignment.name.clone(),
-                        self.expand_single(&assignment.value),
+                        self.expand_string(&assignment.value),
                     )
                 })
                 .collect(),
             redirects: command
                 .redirects
                 .iter()
-                .map(|redirect| (redirect.stream, self.expand_single(&redirect.target)))
+                .map(|redirect| (redirect.stream, self.expand_string(&redirect.target)))
                 .collect(),
         }
     }
@@ -50,7 +50,7 @@ impl Shell {
         words
     }
 
-    fn expand(&mut self, word: &Word) -> Vec<String> {
+    fn expand_fields(&mut self, word: &Word) -> Vec<String> {
         let mut fields = Fields::default();
         for (index, part) in word.iter().enumerate() {
             match part {
@@ -61,21 +61,21 @@ impl Shell {
                     fields.push_expansion(&self.variable(name), *quoted)
                 }
                 Part::Substitution { script, quoted } => {
-                    fields.push_expansion(&self.capture(script), *quoted)
+                    fields.push_expansion(&self.capture_output(script), *quoted)
                 }
             }
         }
         fields.finish().into_iter().flat_map(Field::glob).collect()
     }
 
-    fn expand_single(&mut self, word: &Word) -> String {
+    fn expand_string(&mut self, word: &Word) -> String {
         let mut value = String::new();
         for (index, part) in word.iter().enumerate() {
             match part {
                 Part::Literal(text) if index == 0 => value += &self.expand_prefix(text),
                 Part::Literal(text) | Part::Quoted(text) => value += text,
                 Part::Variable { name, .. } => value += &self.variable(name),
-                Part::Substitution { script, .. } => value += &self.capture(script),
+                Part::Substitution { script, .. } => value += &self.capture_output(script),
             }
         }
         value
@@ -92,7 +92,7 @@ impl Shell {
         text.to_string()
     }
 
-    fn capture(&mut self, script: &Script) -> String {
+    fn capture_output(&mut self, script: &Script) -> String {
         let mut run = || -> std::io::Result<String> {
             let (mut reader, writer) = std::io::pipe()?;
             let child = self.fork(|shell| {
