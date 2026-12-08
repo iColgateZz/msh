@@ -25,7 +25,7 @@ echo 'ls | cat' | cargo run -q
 | `src/input/` | Line editor on a terminal, plain stdin otherwise |
 | `src/syntax/` | Pest grammar and syntax tree |
 | `src/shell/` | Execution: aliases, expansion, pipelines, builtins |
-| `src/glob.rs`, `native/glob.c` | Wildcards through libc `glob` |
+| `src/sys/`, `native/glob.c` | C calls: `glob`, `fork`, `waitpid`, `signal` |
 
 ## Tests
 
