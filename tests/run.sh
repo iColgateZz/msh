@@ -56,6 +56,8 @@ check chain "yes" "$(echo 'false && echo no; false || echo yes' | run)"
 
 check background "early late" "$(echo "sh -c 'sleep 1; echo late' & echo early; wait" | run | xargs)"
 
+check background_chain "early late" "$(echo 'sleep 1 && echo late & echo early; wait' | run | xargs)"
+
 rm -rf "$work"
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]
