@@ -25,7 +25,7 @@ impl Completer for EditorHelper {
         let (start, word) =
             extract_word(line, pos, None, |c| c.is_whitespace() || "|&;".contains(c));
         let before = line[..start].trim_end();
-        if !(before.is_empty() || before.ends_with(['|', '&', ';'])) {
+        if word.contains('/') || !(before.is_empty() || before.ends_with(['|', '&', ';'])) {
             return self.files.complete(line, pos, ctx);
         }
         let candidates = commands()
