@@ -6,9 +6,11 @@ use std::process::{self, Child};
 
 use super::{Io, Shell, builtins};
 use crate::syntax::ast::{Command, Pipeline};
+use crate::sys;
 
 enum Stage {
     Process(Child),
+    Subshell(sys::process::Child),
     Done(i32),
 }
 
@@ -27,6 +29,7 @@ impl Shell {
                 Stage::Process(mut child) => child
                     .wait()
                     .map_or(1, |status| i32::from(!status.success())),
+                Stage::Subshell(child) => child.wait(),
                 Stage::Done(status) => status,
             };
         }
@@ -44,13 +47,13 @@ impl Shell {
                 stdout: writer.into(),
                 stderr: io.stderr.try_clone()?,
             };
-            stages.push(self.start(command, stage_io)?);
+            stages.push(self.start(command, stage_io, false)?);
         }
-        stages.push(self.start(last, io)?);
+        stages.push(self.start(last, io, rest.is_empty())?);
         Ok(stages)
     }
 
-    fn start(&mut self, command: &Command, mut io: Io) -> io::Result<Stage> {
+    fn start(&mut self, command: &Command, mut io: Io, alone: bool) -> io::Result<Stage> {
         let command = self.prepare(command);
         for (stream, path) in &command.redirects {
             if let Err(error) = io.redirect(*stream, path) {
@@ -64,7 +67,11 @@ impl Shell {
         };
 
         if let Some(builtin) = builtins::find(program) {
-            return Ok(Stage::Done(builtins::run(builtin, self, args, io)));
+            return Ok(if alone {
+                Stage::Done(builtins::run(builtin, self, args, io))
+            } else {
+                Stage::Subshell(self.subshell(|shell| builtins::run(builtin, shell, args, io))?)
+            });
         }
 
         let child = process::Command::new(program)
