@@ -9,7 +9,7 @@ use crate::syntax::ast::{Command, Pipeline};
 use crate::sys;
 
 enum Stage {
-    Process(Child),
+    External(Child),
     Subshell(sys::process::Child),
     Done(i32),
 }
@@ -75,7 +75,7 @@ impl Shell {
             .stderr(io.stderr.try_clone()?)
             .spawn();
         match child {
-            Ok(child) => Ok(Stage::Process(child)),
+            Ok(child) => Ok(Stage::External(child)),
             Err(error) => fail(&io.stderr, format!("{program}: {error}")),
         }
     }
@@ -84,7 +84,7 @@ impl Shell {
 impl Stage {
     fn wait(self) -> i32 {
         match self {
-            Stage::Process(mut child) => child
+            Stage::External(mut child) => child
                 .wait()
                 .map_or(1, |status| i32::from(!status.success())),
             Stage::Subshell(child) => child.wait(),
