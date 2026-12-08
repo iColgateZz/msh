@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
-    println!("cargo:rerun-if-changed=native/glob.c");
+    println!("cargo:rerun-if-changed=src/sys/glob.c");
     println!("cargo:rerun-if-env-changed=CC");
     println!("cargo:rerun-if-env-changed=AR");
 
@@ -14,7 +14,7 @@ fn main() {
     let archiver = env::var_os("AR").unwrap_or_else(|| "ar".into());
 
     let status = Command::new(compiler)
-        .args(["-std=c99", "-fPIC", "-c", "native/glob.c", "-o"])
+        .args(["-std=c99", "-fPIC", "-c", "src/sys/glob.c", "-o"])
         .arg(&object)
         .status()
         .expect("could not run the C compiler");
