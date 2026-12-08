@@ -2,7 +2,7 @@ use std::io::Read;
 use std::thread;
 
 use super::{Shell, alias};
-use crate::glob;
+use crate::sys::glob;
 use crate::syntax::ast::{Command, Part, Script, Stream, Word};
 
 pub struct Prepared {

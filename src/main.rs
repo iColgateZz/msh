@@ -1,8 +1,7 @@
-mod glob;
 mod input;
 mod shell;
-mod signal;
 mod syntax;
+mod sys;
 
 use std::process::ExitCode;
 
@@ -17,7 +16,7 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    signal::survive_interrupts();
+    sys::signal::survive_interrupts();
     let mut input = Input::open();
 
     while !shell.exit_requested()
