@@ -78,6 +78,9 @@ impl Shell {
             .spawn();
         match child {
             Ok(child) => Ok(Stage::External(child)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                fail(&io.stderr, format!("{program}: command not found"))
+            }
             Err(error) => fail(&io.stderr, format!("{program}: {error}")),
         }
     }

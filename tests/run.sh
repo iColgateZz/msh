@@ -82,6 +82,10 @@ test_multiline() {
     [[ $(msh $'echo "a\nb" |\ntr a-z A-Z') == $'A\nB' ]]
 }
 
+test_command_not_found() {
+    [[ $(printf 'nosuch\n' | "$shell" 2>&1) == "msh: nosuch: command not found" ]]
+}
+
 test_chain() {
     [[ $(msh 'false && echo no; false || echo yes') == "yes" ]]
 }
