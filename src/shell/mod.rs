@@ -83,12 +83,6 @@ impl Shell {
         };
     }
 
-    pub fn wait_for_jobs(&mut self) {
-        for job in self.jobs.drain(..) {
-            let _ = job.join();
-        }
-    }
-
     fn run_chain(&mut self, chain: &Chain) {
         self.run_pipeline(&chain.first);
         for (connector, pipeline) in &chain.rest {
