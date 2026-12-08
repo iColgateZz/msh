@@ -56,7 +56,9 @@ impl Shell {
         }
 
         let Some((program, args)) = command.argv.split_first() else {
-            self.variables.extend(command.assignments);
+            if !in_pipe {
+                self.variables.extend(command.assignments);
+            }
             return Ok(Stage::Done(0));
         };
 

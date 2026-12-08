@@ -70,6 +70,10 @@ test_variables() {
     [[ $(msh 'A=1; B=$(echo $A two); echo "[$B]"') == "[1 two]" ]]
 }
 
+test_variable_in_pipe() {
+    [[ $(msh 'x=1 | cat; echo "[$x]"') == "[]" ]]
+}
+
 test_braced_variable() {
     [[ $(msh 'X=hi; echo ${X}x') == "hix" ]]
 }
