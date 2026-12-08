@@ -70,7 +70,6 @@ impl Shell {
 
         let child = process::Command::new(program)
             .args(args)
-            .env("PWD", &self.pwd)
             .stdin(io.stdin)
             .stdout(io.stdout)
             .stderr(io.stderr.try_clone()?)

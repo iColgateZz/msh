@@ -5,7 +5,6 @@ mod prepare;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
-use std::path::{Component, Path, PathBuf};
 
 use crate::syntax::ast::{Chain, Connector, Script, Statement};
 use crate::sys::process::{self, Fork};
@@ -16,7 +15,6 @@ pub use builtins::names as builtin_names;
 pub struct Shell {
     variables: HashMap<String, String>,
     aliases: BTreeMap<String, String>,
-    pwd: PathBuf,
     last_status: i32,
     exit_requested: bool,
     jobs: Vec<process::Child>,
@@ -25,10 +23,10 @@ pub struct Shell {
 
 impl Shell {
     pub fn new() -> std::io::Result<Self> {
+        builtins::sync_pwd()?;
         Ok(Self {
             variables: HashMap::new(),
             aliases: BTreeMap::new(),
-            pwd: initial_pwd()?,
             last_status: 0,
             exit_requested: false,
             jobs: Vec::new(),
@@ -105,17 +103,9 @@ impl Shell {
         }
     }
 
-    fn change_directory(&mut self, path: &str) -> std::io::Result<()> {
-        let path = normalize(&self.pwd.join(path));
-        std::env::set_current_dir(&path)?;
-        self.pwd = path;
-        Ok(())
-    }
-
     fn variable(&self, name: &str) -> String {
         match name {
             "?" => self.last_status.to_string(),
-            "PWD" => self.pwd.to_string_lossy().into_owned(),
             _ => self
                 .variables
                 .get(name)
@@ -124,26 +114,4 @@ impl Shell {
                 .unwrap_or_default(),
         }
     }
-}
-
-fn initial_pwd() -> std::io::Result<PathBuf> {
-    let current = std::env::current_dir()?;
-    Ok(match std::env::var_os("PWD").map(PathBuf::from) {
-        Some(pwd) if pwd.canonicalize().ok() == current.canonicalize().ok() => pwd,
-        _ => current,
-    })
-}
-
-fn normalize(path: &Path) -> PathBuf {
-    let mut normalized = PathBuf::new();
-    for component in path.components() {
-        match component {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                normalized.pop();
-            }
-            other => normalized.push(other),
-        }
-    }
-    normalized
 }

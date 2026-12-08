@@ -1,5 +1,7 @@
+use std::env;
 use std::fs::File;
 use std::io::{self, Write};
+use std::path::{Component, Path, PathBuf};
 
 use super::{Io, Shell};
 
@@ -55,11 +57,36 @@ fn cd(shell: &mut Shell, args: &[String], _: &mut File, err: &mut File) -> io::R
         .first()
         .cloned()
         .unwrap_or_else(|| shell.variable("HOME"));
-    if let Err(error) = shell.change_directory(&target) {
+    let path = normalize(&Path::new(&shell.variable("PWD")).join(&target));
+    if let Err(error) = env::set_current_dir(&path) {
         writeln!(err, "msh: cd: {target}: {error}")?;
         return Ok(1);
     }
+    unsafe { env::set_var("PWD", path) };
     Ok(0)
+}
+
+pub fn sync_pwd() -> io::Result<()> {
+    let current = env::current_dir()?;
+    let pwd = env::var_os("PWD").and_then(|pwd| Path::new(&pwd).canonicalize().ok());
+    if pwd != Some(current.canonicalize()?) {
+        unsafe { env::set_var("PWD", current) };
+    }
+    Ok(())
+}
+
+fn normalize(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                normalized.pop();
+            }
+            other => normalized.push(other),
+        }
+    }
+    normalized
 }
 
 fn exit(shell: &mut Shell, args: &[String], _: &mut File, _: &mut File) -> io::Result<i32> {
