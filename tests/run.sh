@@ -50,6 +50,8 @@ check expand_wildcard "x.md y.md *.md" "$(echo "echo *.md '*.md'" | run)"
 
 check variables "[1 two]" "$(echo 'A=1; B=$(echo $A two); echo "[$B]"' | run)"
 
+check braced_variable "hix" "$(echo 'X=hi; echo ${X}x' | run)"
+
 check multiline "a b" "$(printf 'echo "a\nb" |\ntr "\\n" " "\n' | run | xargs)"
 
 check chain "yes" "$(echo 'false && echo no; false || echo yes' | run)"
