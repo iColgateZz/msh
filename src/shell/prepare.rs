@@ -147,9 +147,11 @@ impl Fields {
 
 impl Field {
     fn glob(self) -> Vec<String> {
-        match glob::expand(&self.pattern) {
-            Ok(matches) if matches != [self.pattern.as_str()] => matches,
-            _ => vec![self.text],
+        let matches = glob::expand(&self.pattern);
+        if matches.is_empty() {
+            vec![self.text]
+        } else {
+            matches
         }
     }
 }
