@@ -1,0 +1,33 @@
+WHITESPACE = _{ " " | "\t" }
+
+program     = { SOI ~ script ~ EOI }
+alias_value = { SOI ~ word* ~ EOI }
+
+script    = { (separator | statement)* }
+statement = { pipeline ~ background | chain }
+chain     = { pipeline ~ ((and | or) ~ NEWLINE* ~ pipeline)* }
+pipeline  = { command ~ (pipe ~ NEWLINE* ~ command)* }
+command   = { assignment+ | (redirect | word)+ }
+
+separator  = { ";" | NEWLINE }
+background = @{ "&" ~ !"&" }
+pipe       = @{ "|" ~ !"|" }
+and        = { "&&" }
+or         = { "||" }
+
+assignment  = ${ name ~ "=" ~ word? }
+redirect    = ${ redirect_op ~ WHITESPACE* ~ word }
+redirect_op = { "2>" | ">" }
+
+word          = ${ (single_quoted | double_quoted | escaped | substitution | variable | literal)+ }
+single_quoted = ${ "'" ~ single_text ~ "'" }
+single_text   = @{ (!"'" ~ ANY)* }
+double_quoted = ${ "\"" ~ (substitution | variable | double_text)* ~ "\"" }
+double_text   = @{ ("\\" ~ ANY | !("\"" | "$(" | variable) ~ ANY)+ }
+escaped       = @{ "\\" ~ ANY }
+substitution  = !{ "$(" ~ script ~ ")" }
+variable      = ${ "$" ~ (name | status) }
+status        = { "?" }
+name          = @{ (ASCII_ALPHA | "_") ~ (ASCII_ALPHANUMERIC | "_")* }
+literal       = @{ (!(special | variable | "$(") ~ ANY)+ }
+special       = _{ WHITESPACE | NEWLINE | "|" | "&" | ";" | "<" | ">" | "(" | ")" | "\"" | "'" | "\\" }
