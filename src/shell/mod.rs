@@ -52,18 +52,18 @@ impl Shell {
                 break;
             }
             match statement {
-                Statement::Foreground(chain) => self.run_chain(chain),
-                Statement::Background(chain) => self.run_in_background(chain),
+                Statement::Foreground(chain) => self.run_chain_fg(chain),
+                Statement::Background(chain) => self.run_chain_bg(chain),
             }
         }
         self.jobs.retain(|job| !job.is_finished());
     }
 
-    fn run_in_background(&mut self, chain: &Chain) {
+    fn run_chain_bg(&mut self, chain: &Chain) {
         let child = File::open("/dev/null").and_then(|null| {
             self.fork(|shell| {
                 shell.io.stdin = null.into();
-                shell.run_chain(chain);
+                shell.run_chain_fg(chain);
                 shell.last_status
             })
         });
@@ -79,7 +79,7 @@ impl Shell {
         };
     }
 
-    fn run_chain(&mut self, chain: &Chain) {
+    fn run_chain_fg(&mut self, chain: &Chain) {
         self.run_pipeline(&chain.first);
         for (connector, pipeline) in &chain.rest {
             let proceed = match connector {
