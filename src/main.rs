@@ -22,6 +22,10 @@ fn main() -> ExitCode {
     while !shell.exit_requested()
         && let Some(line) = input.read_line(!source.is_empty())
     {
+        if let Some(line) = line.strip_suffix('\\') {
+            source.push_str(line);
+            continue;
+        }
         source.push_str(&line);
         source.push('\n');
         match syntax::parse(&source) {
