@@ -4,11 +4,12 @@ use std::fs;
 
 use rustyline::completion::{Completer, FilenameCompleter, Pair, extract_word};
 use rustyline::highlight::{CmdKind, Highlighter};
-use rustyline::{Context, Helper, Hinter, Validator};
+use rustyline::validate::{ValidationContext, ValidationResult, Validator};
+use rustyline::{Context, Helper, Hinter};
 
 use crate::syntax::{self, TokenKind};
 
-#[derive(Helper, Hinter, Validator, Default)]
+#[derive(Helper, Hinter, Default)]
 pub struct EditorHelper {
     files: FilenameCompleter,
 }
@@ -72,5 +73,15 @@ impl Highlighter for EditorHelper {
 
     fn highlight_char(&self, _line: &str, _pos: usize, _kind: CmdKind) -> bool {
         true
+    }
+}
+
+impl Validator for EditorHelper {
+    fn validate(&self, ctx: &mut ValidationContext) -> rustyline::Result<ValidationResult> {
+        Ok(if syntax::is_incomplete(ctx.input()) {
+            ValidationResult::Incomplete
+        } else {
+            ValidationResult::Valid(None)
+        })
     }
 }

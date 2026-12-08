@@ -12,24 +12,19 @@ pub use tokens::{TokenKind, tokens};
 #[grammar = "syntax/grammar.pest"]
 struct Grammar;
 
-pub enum Error {
-    Incomplete,
-    Invalid,
+pub fn parse(input: &str) -> Option<ast::Script> {
+    let mut pairs = Grammar::parse(Rule::program, input).ok()?;
+    Some(build::program(pairs.next().unwrap()))
 }
 
-pub fn parse(input: &str) -> Result<ast::Script, Error> {
-    match Grammar::parse(Rule::program, input) {
-        Ok(mut pairs) => Ok(build::program(pairs.next().unwrap())),
-        Err(error) => {
+pub fn is_incomplete(input: &str) -> bool {
+    let continued = input.strip_suffix('\n').unwrap_or(input).ends_with('\\');
+    continued
+        || Grammar::parse(Rule::program, input).is_err_and(|error| {
             let (InputLocation::Pos(position) | InputLocation::Span((position, _))) =
                 error.location;
-            Err(if position == input.len() {
-                Error::Incomplete
-            } else {
-                Error::Invalid
-            })
-        }
-    }
+            position == input.len()
+        })
 }
 
 pub fn parse_words(input: &str) -> Option<Vec<ast::Word>> {

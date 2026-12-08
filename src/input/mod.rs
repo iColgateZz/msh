@@ -7,6 +7,7 @@ use rustyline::Editor;
 use rustyline::error::ReadlineError;
 use rustyline::history::DefaultHistory;
 
+use crate::syntax;
 use helper::EditorHelper;
 
 pub enum Input {
@@ -36,11 +37,21 @@ impl Input {
         Input::Script(io::stdin().lock().lines())
     }
 
-    pub fn read_line(&mut self, continued: bool) -> Option<String> {
+    pub fn read(&mut self) -> Option<String> {
         match self {
-            Input::Script(lines) => lines.next()?.ok(),
+            Input::Script(lines) => {
+                let mut text = String::new();
+                while let Some(Ok(line)) = lines.next() {
+                    text += &line;
+                    text.push('\n');
+                    if !syntax::is_incomplete(&text) {
+                        break;
+                    }
+                }
+                (!text.is_empty()).then_some(text)
+            }
             Input::Interactive { editor, history } => loop {
-                match editor.readline(if continued { "> " } else { "msh> " }) {
+                match editor.readline("msh> ") {
                     Ok(line) => {
                         let _ = editor.add_history_entry(&line);
                         if let Some(path) = history {

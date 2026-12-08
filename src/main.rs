@@ -19,32 +19,18 @@ fn main() -> ExitCode {
     };
     signal::survive_interrupts();
     let mut input = Input::open();
-    let mut source = String::new();
 
     while !shell.exit_requested()
-        && let Some(line) = input.read_line(!source.is_empty())
+        && let Some(text) = input.read()
     {
-        if let Some(line) = line.strip_suffix('\\') {
-            source.push_str(line);
-            continue;
+        match syntax::parse(&text) {
+            Some(script) => shell.run(&script),
+            None => {
+                eprintln!("msh: syntax error");
+                shell.set_last_status(1);
+            }
         }
-        source.push_str(&line);
-        source.push('\n');
-        match syntax::parse(&source) {
-            Ok(script) => shell.run(&script),
-            Err(syntax::Error::Incomplete) => continue,
-            Err(syntax::Error::Invalid) => report_syntax_error(&mut shell),
-        }
-        source.clear();
     }
 
-    if !source.is_empty() {
-        report_syntax_error(&mut shell);
-    }
     ExitCode::from(shell.last_status() as u8)
-}
-
-fn report_syntax_error(shell: &mut Shell) {
-    eprintln!("msh: syntax error");
-    shell.set_last_status(1);
 }
