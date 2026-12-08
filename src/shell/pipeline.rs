@@ -69,6 +69,7 @@ impl Shell {
 
         let child = process::Command::new(program)
             .args(args)
+            .current_dir(&self.pwd)
             .env("PWD", &self.pwd)
             .stdin(io.stdin)
             .stdout(io.stdout)

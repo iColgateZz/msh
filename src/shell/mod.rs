@@ -19,6 +19,7 @@ pub struct Shell {
     pwd: PathBuf,
     last_status: i32,
     exit_requested: bool,
+    is_subshell: bool,
     jobs: Vec<JoinHandle<()>>,
     io: Io,
 }
@@ -31,6 +32,7 @@ impl Shell {
             pwd: initial_pwd()?,
             last_status: 0,
             exit_requested: false,
+            is_subshell: false,
             jobs: Vec::new(),
             io: Io::inherit()?,
         })
@@ -81,7 +83,7 @@ impl Shell {
         };
     }
 
-    fn wait_for_jobs(&mut self) {
+    pub fn wait_for_jobs(&mut self) {
         for job in self.jobs.drain(..) {
             let _ = job.join();
         }
@@ -107,6 +109,7 @@ impl Shell {
             pwd: self.pwd.clone(),
             last_status: self.last_status,
             exit_requested: false,
+            is_subshell: true,
             jobs: Vec::new(),
             io,
         }
@@ -114,7 +117,10 @@ impl Shell {
 
     fn change_directory(&mut self, path: &str) -> std::io::Result<()> {
         let path = normalize(&self.pwd.join(path));
-        std::env::set_current_dir(&path)?;
+        std::fs::read_dir(&path)?;
+        if !self.is_subshell {
+            std::env::set_current_dir(&path)?;
+        }
         self.pwd = path;
         Ok(())
     }
