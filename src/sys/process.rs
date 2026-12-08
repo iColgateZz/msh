@@ -32,8 +32,8 @@ pub fn exit(status: i32) -> ! {
 impl Child {
     pub fn wait(self) -> i32 {
         let mut status = 0;
-        unsafe { waitpid(self.0, &mut status, 0) };
-        i32::from(status != 0)
+        let failed = unsafe { waitpid(self.0, &mut status, 0) } == -1;
+        i32::from(failed || status != 0)
     }
 
     pub fn is_finished(&self) -> bool {
