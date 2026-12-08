@@ -41,13 +41,13 @@ impl Shell {
                 stdout: writer.into(),
                 stderr: io.stderr.try_clone()?,
             };
-            stages.push(self.spawn(command, stage_io, false)?);
+            stages.push(self.spawn(command, stage_io, true)?);
         }
-        stages.push(self.spawn(last, io, rest.is_empty())?);
+        stages.push(self.spawn(last, io, !rest.is_empty())?);
         Ok(stages)
     }
 
-    fn spawn(&mut self, command: &Command, mut io: Io, alone: bool) -> io::Result<Stage> {
+    fn spawn(&mut self, command: &Command, mut io: Io, in_pipe: bool) -> io::Result<Stage> {
         let command = self.prepare(command);
         for (stream, path) in &command.redirects {
             if let Err(error) = io.redirect(*stream, path) {
@@ -61,10 +61,10 @@ impl Shell {
         };
 
         if let Some(builtin) = builtins::find(program) {
-            return Ok(if alone {
-                Stage::Done(builtins::run(builtin, self, args, io))
-            } else {
+            return Ok(if in_pipe {
                 Stage::Subshell(self.fork(|shell| builtins::run(builtin, shell, args, io))?)
+            } else {
+                Stage::Done(builtins::run(builtin, self, args, io))
             });
         }
 
