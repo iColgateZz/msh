@@ -3,7 +3,7 @@ pub type Script = Vec<Statement>;
 #[derive(Clone)]
 pub enum Statement {
     Foreground(Chain),
-    Background(Pipeline),
+    Background(Chain),
 }
 
 #[derive(Clone)]

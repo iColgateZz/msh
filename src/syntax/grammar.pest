@@ -4,7 +4,7 @@ program     = { SOI ~ script ~ EOI }
 alias_value = { SOI ~ word* ~ EOI }
 
 script    = { (separator | statement)* }
-statement = { pipeline ~ background | chain }
+statement = { chain ~ background? }
 chain     = { pipeline ~ ((and | or) ~ NEWLINE* ~ pipeline)* }
 pipeline  = { command ~ (pipe ~ NEWLINE* ~ command)* }
 command   = { assignment+ | (redirect | word)+ }

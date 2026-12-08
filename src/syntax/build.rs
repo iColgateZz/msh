@@ -22,10 +22,11 @@ fn script(pair: Pair<Rule>) -> Script {
 }
 
 fn statement(pair: Pair<Rule>) -> Statement {
-    let first = pair.into_inner().next().unwrap();
-    match first.as_rule() {
-        Rule::pipeline => Statement::Background(pipeline(first)),
-        _ => Statement::Foreground(chain(first)),
+    let mut inner = pair.into_inner();
+    let chain = chain(inner.next().unwrap());
+    match inner.next() {
+        Some(_) => Statement::Background(chain),
+        None => Statement::Foreground(chain),
     }
 }
 

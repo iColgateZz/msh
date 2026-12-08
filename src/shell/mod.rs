@@ -6,7 +6,7 @@ mod prepare;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
-use std::process::Child;
+use std::thread::{self, JoinHandle};
 
 use crate::syntax::ast::{Chain, Connector, Script, Statement};
 use io::Io;
@@ -19,7 +19,7 @@ pub struct Shell {
     pwd: PathBuf,
     last_status: i32,
     exit_requested: bool,
-    jobs: Vec<Child>,
+    jobs: Vec<JoinHandle<()>>,
     io: Io,
 }
 
@@ -55,22 +55,47 @@ impl Shell {
             }
             match statement {
                 Statement::Foreground(chain) => self.run_chain(chain),
-                Statement::Background(pipeline) => self.run_pipeline(pipeline, true),
+                Statement::Background(chain) => self.run_in_background(chain),
             }
         }
-        self.jobs
-            .retain_mut(|job| matches!(job.try_wait(), Ok(None)));
+        self.jobs.retain(|job| !job.is_finished());
+    }
+
+    fn run_in_background(&mut self, chain: &Chain) {
+        let io = self.io.try_clone().and_then(|mut io| {
+            io.detach_stdin()?;
+            Ok(io)
+        });
+        self.last_status = match io {
+            Ok(io) => {
+                let mut subshell = self.subshell(io);
+                let chain = chain.clone();
+                self.jobs
+                    .push(thread::spawn(move || subshell.run_chain(&chain)));
+                0
+            }
+            Err(error) => {
+                eprintln!("msh: {error}");
+                1
+            }
+        };
+    }
+
+    fn wait_for_jobs(&mut self) {
+        for job in self.jobs.drain(..) {
+            let _ = job.join();
+        }
     }
 
     fn run_chain(&mut self, chain: &Chain) {
-        self.run_pipeline(&chain.first, false);
+        self.run_pipeline(&chain.first);
         for (connector, pipeline) in &chain.rest {
             let proceed = match connector {
                 Connector::And => self.last_status == 0,
                 Connector::Or => self.last_status != 0,
             };
             if proceed && !self.exit_requested {
-                self.run_pipeline(pipeline, false);
+                self.run_pipeline(pipeline);
             }
         }
     }

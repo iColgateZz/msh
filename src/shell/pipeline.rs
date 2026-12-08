@@ -13,8 +13,8 @@ enum Stage {
 }
 
 impl Shell {
-    pub(super) fn run_pipeline(&mut self, pipeline: &Pipeline, background: bool) {
-        let stages = match self.start_pipeline(pipeline, background) {
+    pub(super) fn run_pipeline(&mut self, pipeline: &Pipeline) {
+        let stages = match self.start_pipeline(pipeline) {
             Ok(stages) => stages,
             Err(error) => {
                 eprintln!("msh: {error}");
@@ -24,10 +24,6 @@ impl Shell {
         };
         for stage in stages {
             self.last_status = match stage {
-                Stage::Process(child) if background => {
-                    self.jobs.push(child);
-                    0
-                }
                 Stage::Process(mut child) => child
                     .wait()
                     .map_or(1, |status| i32::from(!status.success())),
@@ -36,17 +32,8 @@ impl Shell {
         }
     }
 
-    pub(super) fn wait_for_jobs(&mut self) {
-        for mut job in self.jobs.drain(..) {
-            let _ = job.wait();
-        }
-    }
-
-    fn start_pipeline(&mut self, pipeline: &Pipeline, background: bool) -> io::Result<Vec<Stage>> {
+    fn start_pipeline(&mut self, pipeline: &Pipeline) -> io::Result<Vec<Stage>> {
         let mut io = self.io.try_clone()?;
-        if background {
-            io.detach_stdin()?;
-        }
 
         let (last, rest) = pipeline.split_last().unwrap();
         let mut stages = Vec::new();
