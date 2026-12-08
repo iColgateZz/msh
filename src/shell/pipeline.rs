@@ -70,7 +70,7 @@ impl Shell {
             return Ok(if alone {
                 Stage::Done(builtins::run(builtin, self, args, io))
             } else {
-                Stage::Subshell(self.subshell(|shell| builtins::run(builtin, shell, args, io))?)
+                Stage::Subshell(self.fork(|shell| builtins::run(builtin, shell, args, io))?)
             });
         }
 

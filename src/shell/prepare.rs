@@ -80,10 +80,8 @@ impl Shell {
     fn capture(&mut self, script: &Script) -> String {
         let mut run = || -> std::io::Result<String> {
             let (mut reader, writer) = std::io::pipe()?;
-            let mut io = self.io.try_clone()?;
-            io.stdout = writer.into();
-            let child = self.subshell(|shell| {
-                shell.io = io;
+            let child = self.fork(|shell| {
+                shell.io.stdout = writer.into();
                 shell.run(script);
                 shell.last_status
             })?;

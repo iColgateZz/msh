@@ -35,9 +35,4 @@ impl Io {
         }
         Ok(())
     }
-
-    pub fn detach_stdin(&mut self) -> io::Result<()> {
-        self.stdin = File::open("/dev/null")?.into();
-        Ok(())
-    }
 }

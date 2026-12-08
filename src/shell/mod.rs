@@ -5,6 +5,7 @@ mod pipeline;
 mod prepare;
 
 use std::collections::{BTreeMap, HashMap};
+use std::fs::File;
 use std::path::{Component, Path, PathBuf};
 
 use crate::syntax::ast::{Chain, Connector, Script, Statement};
@@ -62,10 +63,9 @@ impl Shell {
     }
 
     fn run_in_background(&mut self, chain: &Chain) {
-        let child = self.io.try_clone().and_then(|mut io| {
-            io.detach_stdin()?;
-            self.subshell(|shell| {
-                shell.io = io;
+        let child = File::open("/dev/null").and_then(|null| {
+            self.fork(|shell| {
+                shell.io.stdin = null.into();
                 shell.run_chain(chain);
                 shell.last_status
             })
@@ -95,7 +95,7 @@ impl Shell {
         }
     }
 
-    fn subshell(&mut self, run: impl FnOnce(&mut Shell) -> i32) -> std::io::Result<process::Child> {
+    fn fork(&mut self, run: impl FnOnce(&mut Shell) -> i32) -> std::io::Result<process::Child> {
         match process::fork()? {
             Fork::Parent(child) => Ok(child),
             Fork::Child => {
