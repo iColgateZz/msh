@@ -43,19 +43,12 @@ impl Shell {
                 Part::Literal(text) if index == 0 => fields.push(&self.expand_prefix(text), false),
                 Part::Literal(text) => fields.push(text, false),
                 Part::Quoted(text) => fields.push(text, true),
-                Part::Variable { quoted: true, name } => fields.push(&self.variable(name), true),
-                Part::Variable {
-                    quoted: false,
-                    name,
-                } => fields.push_split(&self.variable(name)),
-                Part::Substitution {
-                    quoted: true,
-                    script,
-                } => fields.push(&self.capture(script), true),
-                Part::Substitution {
-                    quoted: false,
-                    script,
-                } => fields.push_split(&self.capture(script)),
+                Part::Variable { name, quoted } => {
+                    fields.push_expansion(&self.variable(name), *quoted)
+                }
+                Part::Substitution { script, quoted } => {
+                    fields.push_expansion(&self.capture(script), *quoted)
+                }
             }
         }
         fields.finish().into_iter().flat_map(Field::glob).collect()
@@ -75,13 +68,14 @@ impl Shell {
     }
 
     fn expand_prefix(&self, text: &str) -> String {
-        let replace = |prefix: &str, value: String| match text.strip_prefix(prefix) {
-            Some(rest) if rest.is_empty() || rest.starts_with('/') => Some(value + rest),
-            _ => None,
-        };
-        replace("~", self.variable("HOME"))
-            .or_else(|| replace(".", self.variable("PWD")))
-            .unwrap_or_else(|| text.to_string())
+        for (prefix, name) in [("~", "HOME"), (".", "PWD")] {
+            if let Some(rest) = text.strip_prefix(prefix)
+                && (rest.is_empty() || rest.starts_with('/'))
+            {
+                return self.variable(name) + rest;
+            }
+        }
+        text.to_string()
     }
 
     fn capture(&self, script: &Script) -> String {
@@ -125,6 +119,14 @@ impl Fields {
                 field.pattern.push('\\');
             }
             field.pattern.push(c);
+        }
+    }
+
+    fn push_expansion(&mut self, text: &str, quoted: bool) {
+        if quoted {
+            self.push(text, true);
+        } else {
+            self.push_split(text);
         }
     }
 
