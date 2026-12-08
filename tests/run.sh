@@ -26,6 +26,8 @@ check cd "secret" "$(echo 'cd dir; cat file' | run)"
 
 check cd_missing "alive 1" "$(echo 'cd missing; echo alive $?' | run)"
 
+check cd_in_substitution "/ $work" "$(echo 'echo $(cd /; pwd); pwd' | run | xargs)"
+
 touch "$work/dir/a" "$work/dir/.hidden"
 check ls "a file" "$(echo 'ls dir' | run | tr '\n' ' ' | xargs)"
 
@@ -55,6 +57,8 @@ check braced_variable "hix" "$(echo 'X=hi; echo ${X}x' | run)"
 check multiline "a b" "$(printf 'echo "a\nb" |\ntr "\\n" " "\n' | run | xargs)"
 
 check chain "yes" "$(echo 'false && echo no; false || echo yes' | run)"
+
+check exit_status "1" "$(echo 'exit 1' | run; echo $?)"
 
 check background "early late" "$(echo "sh -c 'sleep 1; echo late' & echo early; wait" | run | xargs)"
 
