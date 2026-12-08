@@ -1,4 +1,3 @@
-mod alias;
 mod builtins;
 mod io;
 mod pipeline;

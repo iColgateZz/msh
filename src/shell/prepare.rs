@@ -1,7 +1,8 @@
+use std::collections::HashSet;
 use std::io::Read;
 
-use super::{Shell, alias};
-use crate::syntax::ast::{Command, Part, Script, Stream, Word};
+use super::Shell;
+use crate::syntax::{self, ast::Command, ast::Part, ast::Script, ast::Stream, ast::Word};
 use crate::sys::glob;
 
 pub struct Prepared {
@@ -13,7 +14,8 @@ pub struct Prepared {
 impl Shell {
     pub(super) fn prepare(&mut self, command: &Command) -> Prepared {
         Prepared {
-            argv: alias::resolve(&self.aliases, &command.words)
+            argv: self
+                .resolve_aliases(&command.words)
                 .iter()
                 .flat_map(|word| self.expand(word))
                 .collect(),
@@ -33,6 +35,19 @@ impl Shell {
                 .map(|redirect| (redirect.stream, self.expand_single(&redirect.target)))
                 .collect(),
         }
+    }
+
+    fn resolve_aliases(&self, words: &[Word]) -> Vec<Word> {
+        let mut words = words.to_vec();
+        let mut used = HashSet::new();
+        while let Some([Part::Literal(name)]) = words.first().map(Vec::as_slice)
+            && let Some(value) = self.aliases.get(name)
+            && used.insert(name.clone())
+            && let Some(replacement) = syntax::parse_words(value)
+        {
+            words.splice(0..1, replacement);
+        }
+        words
     }
 
     fn expand(&mut self, word: &Word) -> Vec<String> {
