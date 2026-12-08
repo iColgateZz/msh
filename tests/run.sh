@@ -17,18 +17,18 @@ test_cd_missing_directory_fails() {
 }
 
 test_cd_in_substitution_stays_local() {
-    [[ $(msh 'echo $(cd /; pwd); pwd') == "/"$'\n'"$PWD" ]]
+    [[ $(msh 'echo $(cd /; pwd); pwd') == "$(printf '%s\n' / "$PWD")" ]]
 }
 
 test_ls() {
     mkdir dir
     touch dir/a dir/b dir/.hidden
-    [[ $(msh 'ls dir') == "a"$'\n'"b" ]]
+    [[ $(msh 'ls dir') == $'a\nb' ]]
 }
 
 test_pwd() {
     mkdir dir
-    [[ $(msh 'cd dir; pwd; cd ..; pwd') == "$PWD/dir"$'\n'"$PWD" ]]
+    [[ $(msh 'cd dir; pwd; cd ..; pwd') == "$(printf '%s\n' "$PWD/dir" "$PWD")" ]]
 }
 
 test_alias() {
@@ -40,7 +40,7 @@ test_alias_print() {
 }
 
 test_pipe() {
-    [[ $(msh 'printf "a\nb\n" | cat | wc -l' | xargs) == "2" ]]
+    [[ $(msh 'printf "a\nb\n" | cat | tr a-z A-Z') == $'A\nB' ]]
 }
 
 test_redirect_stdout() {
@@ -75,7 +75,7 @@ test_braced_variable() {
 }
 
 test_multiline() {
-    [[ $(msh $'echo "a\nb" |\ntr a-z A-Z') == "A"$'\n'"B" ]]
+    [[ $(msh $'echo "a\nb" |\ntr a-z A-Z') == $'A\nB' ]]
 }
 
 test_chain() {
@@ -88,15 +88,15 @@ test_exit_status() {
 }
 
 test_background() {
-    [[ $(msh "sh -c 'sleep 1; echo late' & echo early; wait") == "early"$'\n'"late" ]]
+    [[ $(msh "sh -c 'sleep 1; echo late' & echo early; wait") == $'early\nlate' ]]
 }
 
 test_background_chain() {
-    [[ $(msh 'sleep 1 && echo late & echo early; wait') == "early"$'\n'"late" ]]
+    [[ $(msh 'sleep 1 && echo late & echo early; wait') == $'early\nlate' ]]
 }
 
 failed=0
-for test in $(declare -F | awk '/ test_/ { print $3 }'); do
+for test in $(compgen -A function test_); do
     if (cd "$(mktemp -d)" && $test); then
         echo "PASS $test"
     else
